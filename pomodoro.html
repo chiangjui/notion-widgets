@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>番茄鐘</title>
+<style>
+  :root{
+    --fg:#f1f1f1; --muted:#8c8c8c; --line:#333; --soft:#232323; --accent:#f1f1f1; --ring:#E10600;
+    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:#191919;color:var(--fg);height:100%}
+  body{display:flex;align-items:center;justify-content:center;padding:16px}
+  .card{width:100%;max-width:360px;display:flex;flex-direction:column;align-items:center;gap:18px}
+  .modes{display:flex;gap:2px;background:var(--soft);border-radius:8px;padding:3px}
+  .modes button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;
+    padding:5px 12px;border-radius:6px;cursor:pointer;transition:background .15s,color .15s}
+  .modes button.on{background:#3a3a3a;box-shadow:inset 0 -2px 0 #E10600;color:var(--fg)}
+  .dial{position:relative;width:180px;height:180px}
+  svg{width:100%;height:100%;transform:rotate(-90deg)}
+  .track{stroke:var(--line)}
+  .prog{stroke:var(--ring);transition:stroke-dashoffset .4s linear,stroke .3s}
+  .time{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .time b{font-family:Georgia,"Times New Roman",serif;font-size:44px;font-weight:400;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .time span{font-size:12px;color:var(--muted);margin-top:2px}
+  .ctrl{display:flex;gap:8px}
+  .ctrl button{font:inherit;font-size:14px;border-radius:6px;padding:7px 18px;cursor:pointer;transition:opacity .15s}
+  .primary{background:#E10600;color:#fff;border:1px solid #E10600}
+  .ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
+  .ctrl button:hover{opacity:.8}
+  .dots{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--line)}
+  .dot.done{background:var(--ring)}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="modes" role="tablist">
+    <button data-m="focus" class="on">專注 25</button>
+    <button data-m="short">短休 5</button>
+    <button data-m="long">長休 15</button>
+  </div>
+  <div class="dial">
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <circle class="track" cx="50" cy="50" r="46" fill="none" stroke-width="3"/>
+      <circle class="prog" id="prog" cx="50" cy="50" r="46" fill="none" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+    <div class="time"><b id="t">25:00</b><span id="label">專注</span></div>
+  </div>
+  <div class="ctrl">
+    <button class="primary" id="go">開始</button>
+    <button class="ghost" id="reset">重設</button>
+  </div>
+  <div class="dots" id="dots"></div>
+</div>
+<script>
+(function(){
+  var MODES = {focus:{min:25,label:"專注",color:"#E10600"}, short:{min:5,label:"短休息",color:"#EDECE8"}, long:{min:15,label:"長休息",color:"#8a8a8a"}};
+  var C = 2*Math.PI*46;
+  var prog = document.getElementById("prog"), tEl = document.getElementById("t"), lab = document.getElementById("label");
+  var go = document.getElementById("go"), dotsEl = document.getElementById("dots");
+  prog.style.strokeDasharray = C;
+  var mode = "focus", total = 0, left = 0, endAt = 0, timer = null;
+  var today = new Date().toDateString(), done = 0;
+  try { var s = JSON.parse(localStorage.getItem("pomo") || "{}"); if (s.day === today) done = s.done || 0; } catch(e) {}
+  function save(){ try { localStorage.setItem("pomo", JSON.stringify({day: today, done: done})); } catch(e) {} }
+  function fmt(sec){ var m = Math.floor(sec/60), s = sec%60; return (m<10?"0":"")+m+":"+(s<10?"0":"")+s; }
+  function draw(){
+    tEl.textContent = fmt(left);
+    prog.style.strokeDashoffset = C * (1 - left/total);
+    prog.style.stroke = MODES[mode].color;
+    var filled = done > 0 && done % 4 === 0 ? 4 : done % 4, html = "";
+    for (var i=0;i<4;i++) html += '<span class="dot'+(i < filled ? " done" : "")+'"></span>';
+    dotsEl.innerHTML = html + "<span>今天 " + done + " 個番茄</span>";
+    document.title = (timer ? fmt(left)+" · " : "") + "番茄鐘";
+  }
+  function setMode(m){
+    stop(); mode = m; total = left = MODES[m].min*60; lab.textContent = MODES[m].label;
+    var bs = document.querySelectorAll(".modes button");
+    for (var i=0;i<bs.length;i++) bs[i].classList.toggle("on", bs[i].getAttribute("data-m")===m);
+    draw();
+  }
+  function beep(){
+    try {
+      var ac = new (window.AudioContext||window.webkitAudioContext)();
+      [0,0.35,0.7].forEach(function(d){
+        var o = ac.createOscillator(), g = ac.createGain();
+        o.frequency.value = 880; o.connect(g); g.connect(ac.destination);
+        g.gain.setValueAtTime(0.0001, ac.currentTime+d);
+        g.gain.exponentialRampToValueAtTime(0.25, ac.currentTime+d+0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime+d+0.3);
+        o.start(ac.currentTime+d); o.stop(ac.currentTime+d+0.32);
+      });
+    } catch(e) {}
+  }
+  function tick(){
+    left = Math.max(0, Math.round((endAt - Date.now())/1000));
+    draw();
+    if (left === 0) {
+      stop(); beep();
+      if (mode === "focus") { done++; save(); setMode(done % 4 === 0 ? "long" : "short"); }
+      else setMode("focus");
+    }
+  }
+  function start(){ endAt = Date.now() + left*1000; timer = setInterval(tick, 250); go.textContent = "暫停"; draw(); }
+  function stop(){ if (timer) { clearInterval(timer); timer = null; } go.textContent = left < total && left > 0 ? "繼續" : "開始"; }
+  go.onclick = function(){ if (timer) { stop(); draw(); } else start(); };
+  document.getElementById("reset").onclick = function(){ setMode(mode); };
+  var bs = document.querySelectorAll(".modes button");
+  for (var i=0;i<bs.length;i++) bs[i].onclick = function(){ setMode(this.getAttribute("data-m")); };
+  setMode("focus");
+})();
+</script>
+</body>
+</html>
