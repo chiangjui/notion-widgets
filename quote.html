@@ -21,35 +21,24 @@ body{display:flex;align-items:center;padding:6px 0}
 </div>
 <script>
 (function(){
-  // [原文, 中文, 出處, 圖示]
+  // [原文, 中文, 車手] —— 只放 F1 車手的話
   var Q=[
-    ["Niente è scontato quando si è in F1.","在 F1，沒有什麼是理所當然的。","Charles Leclerc","🏁"],
-    ["千里之行，始於足下。","","老子《道德經》","✨"],
-    ["不積跬步，無以至千里。","","荀子〈勸學〉","✨"],
-    ["Festina lente.","慢慢地，快一點。","Augustus","🏁"],
-    ["學而不思則罔，思而不學則殆。","","《論語》","✨"],
-    ["Gutta cavat lapidem.","滴水穿石。","Ovid","🏁"],
-    ["業精於勤，荒於嬉；行成於思，毀於隨。","","韓愈〈進學解〉","✨"],
-    ["Non scholae sed vitae discimus.","我們不是為了學校而學，而是為了人生。","Seneca","🏁"],
-    ["鍥而不舍，金石可鏤。","","荀子〈勸學〉","✨"],
-    ["Fortes fortuna adiuvat.","命運眷顧勇者。","Terence","🏁"],
-    ["溫故而知新，可以為師矣。","","《論語》","✨"],
-    ["Ad astra per aspera.","循著艱難，抵達星辰。","拉丁諺語","🏁"],
-    ["天下難事，必作於易；天下大事，必作於細。","","老子《道德經》","✨"],
-    ["Nulla dies sine linea.","沒有一天不畫上一筆。","Pliny the Elder","🏁"],
-    ["知之者不如好之者，好之者不如樂之者。","","《論語》","✨"],
-    ["Dum spiro, spero.","只要還在呼吸，就還有希望。","拉丁諺語","🏁"],
-    ["博學之，審問之，慎思之，明辨之，篤行之。","","《中庸》","✨"],
-    ["Carpe diem.","把握今天。","Horace","🏁"],
-    ["少壯不努力，老大徒傷悲。","","〈長歌行〉","✨"],
-    ["Labor omnia vincit.","努力能戰勝一切。","Virgil","🏁"],
-    ["讀書百遍，其義自見。","","《三國志》","✨"]
+    ["Niente è scontato quando si è in F1.","在 F1，沒有什麼是理所當然的。","Charles Leclerc"],
+    ["If you no longer go for a gap that exists, you are no longer a racing driver.","看到空隙卻不再衝，你就不再是賽車手。","Ayrton Senna"],
+    ["If everything seems under control, you're not going fast enough.","如果一切看起來都在掌控中，代表你還不夠快。","Mario Andretti"],
+    ["La filosofia di un passo alla volta.","一步一步來的哲學。","Charles Leclerc"],
+    ["You must always strive to be the best, but you must never believe that you are.","永遠要努力成為最好的，但永遠別以為自己已經是。","Juan Manuel Fangio"],
+    ["Still I rise.","我依然會站起來。","Lewis Hamilton"],
+    ["Leave me alone, I know what I'm doing.","別吵我，我知道自己在做什麼。","Kimi Räikkönen"],
+    ["Being second is to be the first of the ones who lose.","第二名，就是輸家裡的第一名。","Ayrton Senna"],
+    ["Once something is a passion, the motivation is there.","一旦成了熱愛，動力自然就在。","Michael Schumacher"],
+    ["I have no idols. I admire work, dedication and competence.","我沒有偶像。我欣賞的是努力、投入和能力。","Ayrton Senna"]
   ];
   var now=new Date(), doy=Math.floor((now-new Date(now.getFullYear(),0,1))/864e5), idx=doy%Q.length;
   function esc(s){return s.replace(/[&<>]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})}
   function show(){
     var x=Q[(idx%Q.length+Q.length)%Q.length];
-    document.getElementById("ic").textContent=x[3];
+    
     document.getElementById("q").innerHTML="<i>"+esc(x[0])+"</i>"+(x[1]?"<span>"+esc(x[1])+"</span>":"")+"<small>—— "+esc(x[2])+"</small>";
   }
   document.getElementById("prev").onclick=function(){idx--;show();};
