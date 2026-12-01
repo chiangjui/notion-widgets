@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>F1</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#191919;color:#f1f1f1;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang TC",sans-serif}
+body{display:flex;align-items:center;justify-content:center;padding:12px}
+.card{width:100%;max-width:640px;padding:20px 22px;border-radius:12px;background:linear-gradient(135deg,#222 0%,#1b1b1b 60%,#151515 100%);border:1px solid #2c2c2c;position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;border:1px solid rgba(255,255,255,.05);box-shadow:0 0 0 26px rgba(255,255,255,.02),0 0 0 52px rgba(255,255,255,.015)}
+.top{display:flex;justify-content:space-between;align-items:center;font-family:Menlo,monospace;font-size:10px;letter-spacing:3px;color:#8a8a8a}
+.flag{display:inline-block;width:18px;height:3px;background:#e10600;margin-right:8px;vertical-align:middle}
+h1{font-family:Didot,"Bodoni 72",Georgia,serif;font-weight:400;font-size:28px;margin-top:10px;letter-spacing:.5px}
+.sub{font-size:12px;color:#9a9a9a;margin-top:4px}
+.cd{display:flex;gap:8px;margin-top:16px}
+.u{flex:1;text-align:center}
+.u b{display:block;font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;padding:8px 0;border-radius:8px;background:linear-gradient(#2a2a2a 0 50%,#232323 50% 100%);position:relative}
+.u b::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#151515}
+.u span{display:block;margin-top:6px;font-family:Menlo,monospace;font-size:9px;letter-spacing:2px;color:#777}
+.when{margin-top:14px;font-size:12px;color:#b5b5b5}
+.st{margin-top:14px;padding-top:12px;border-top:1px solid #2a2a2a;display:flex;gap:18px;font-size:12px;color:#9a9a9a;flex-wrap:wrap}
+.st em{font-style:normal;color:#f1f1f1;font-family:Menlo,monospace;letter-spacing:1px}
+.st i{font-style:normal;color:#e10600;margin-right:4px}
+</style></head><body>
+<div class="card">
+  <div class="top"><span><span class="flag"></span><span id="round">FORMULA 1</span></span><span id="season"></span></div>
+  <h1 id="race">載入中…</h1>
+  <div class="sub" id="circuit"></div>
+  <div class="cd" id="cd">
+    <div class="u"><b id="d">--</b><span>DAYS</span></div>
+    <div class="u"><b id="h">--</b><span>HRS</span></div>
+    <div class="u"><b id="m">--</b><span>MIN</span></div>
+    <div class="u"><b id="s">--</b><span>SEC</span></div>
+  </div>
+  <div class="when" id="when"></div>
+  <div class="st" id="st"></div>
+</div>
+<script>
+(function(){
+  var API="https://api.jolpi.ca/ergast/f1/", target=null;
+  var $=function(i){return document.getElementById(i)};
+  var W=["日","一","二","三","四","五","六"];
+  function p(n){return (n<10?"0":"")+n}
+  function tick(){
+    if(!target) return;
+    var ms=Math.max(0,target-Date.now()), t=Math.floor(ms/1000);
+    $("d").textContent=p(Math.floor(t/86400)); $("h").textContent=p(Math.floor(t%86400/3600));
+    $("m").textContent=p(Math.floor(t%3600/60)); $("s").textContent=p(t%60);
+    if(ms===0) $("when").textContent="🏁 比賽進行中 / 已結束";
+  }
+  function fmt(d){ return (d.getMonth()+1)+"/"+d.getDate()+" 週"+W[d.getDay()]+" "+p(d.getHours())+":"+p(d.getMinutes()); }
+  function load(){
+    fetch(API+"current/next.json").then(function(r){return r.json()}).then(function(j){
+      var r=j.MRData.RaceTable.Races[0];
+      if(!r){ $("race").textContent="賽季結束"; $("circuit").textContent="明年見"; $("cd").style.display="none"; return; }
+      $("round").textContent="ROUND "+r.round; $("season").textContent=r.season+" SEASON";
+      $("race").textContent=r.raceName.replace(" Grand Prix"," GP");
+      $("circuit").textContent=r.Circuit.circuitName+" · "+r.Circuit.Location.locality+", "+r.Circuit.Location.country;
+      target=new Date(r.date+"T"+(r.time||"00:00:00Z")).getTime();
+      var q=r.Qualifying?new Date(r.Qualifying.date+"T"+(r.Qualifying.time||"00:00:00Z")):null;
+      $("when").textContent="正賽 "+fmt(new Date(target))+(q?"　·　排位 "+fmt(q):"");
+      tick();
+    }).catch(function(){ $("race").textContent="連不上 F1 資料"; $("cd").style.display="none"; });
+    fetch(API+"current/driverStandings.json?limit=3").then(function(r){return r.json()}).then(function(j){
+      var L=j.MRData.StandingsTable.StandingsLists[0]; if(!L) return;
+      $("st").innerHTML="<span>積分榜</span>"+L.DriverStandings.map(function(x){return "<span><i>P"+x.position+"</i><em>"+x.Driver.code+"</em> "+x.points+"</span>"}).join("");
+    }).catch(function(){});
+  }
+  load(); setInterval(tick,1000); setInterval(load,3600000);
+})();
+</script></body></html>
