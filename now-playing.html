@@ -6,11 +6,11 @@ html,body{height:100%;background:#191919;color:#f1f1f1;font-family:-apple-system
 body{display:flex;align-items:center;justify-content:center;padding:12px}
 .card{position:relative;width:100%;max-width:420px;display:flex;gap:14px;align-items:center;padding:14px;border-radius:12px;background:#202020;border:1px solid #2c2c2c;overflow:hidden}
 .bg{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(40px) saturate(.6) brightness(.35);opacity:.9;z-index:0}
-.art{position:relative;z-index:1;flex:none;width:72px;height:72px;border-radius:8px;background:#2c2c2c center/cover;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.art{position:relative;z-index:1;flex:none;width:72px;height:72px;border-radius:8px;background:#2c2c2c center/cover;box-shadow:0 6px 18px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;color:#555;font-size:26px}
 .meta{position:relative;z-index:1;min-width:0;flex:1}
 .label{display:flex;align-items:center;gap:6px;font-size:10px;letter-spacing:2px;color:#9a9a9a;text-transform:uppercase;margin-bottom:6px}
 .eq{display:inline-flex;gap:2px;align-items:flex-end;height:10px}
-.eq i{width:2px;background:#eb5757;animation:b .9s infinite ease-in-out}
+.eq i{width:2px;background:#E10600;animation:b .9s infinite ease-in-out}
 .eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}
 @keyframes b{0%,100%{height:3px}50%{height:10px}}
 .title{font-family:Georgia,"Times New Roman","Songti TC",serif;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -20,18 +20,17 @@ body{display:flex;align-items:center;justify-content:center;padding:12px}
 form{width:100%;max-width:420px;display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:12px;background:#202020;border:1px solid #2c2c2c}
 form p{font-size:12px;color:#9a9a9a;line-height:1.5}
 input{background:#191919;border:1px solid #333;border-radius:6px;color:#f1f1f1;padding:7px 9px;font:inherit;font-size:13px}
-button.save{background:#f1f1f1;color:#191919;border:0;border-radius:6px;padding:7px;font:inherit;font-size:13px;cursor:pointer}
+button.save{background:#E10600;color:#fff;border:0;border-radius:6px;padding:7px;font:inherit;font-size:13px;cursor:pointer}
 .hidden{display:none}
 </style></head><body>
 <form id="setup" class="hidden">
-  <p>輸入你的 Last.fm 帳號和 API key（只存在這台電腦）。</p>
-  <input id="u" placeholder="Last.fm 帳號" autocomplete="off">
-  <input id="k" placeholder="API key" autocomplete="off">
+  <p>輸入你的 ListenBrainz 使用者名稱（不需要 key）。</p>
+  <input id="u" placeholder="ListenBrainz 使用者名稱" autocomplete="off">
   <button class="save" type="submit">儲存</button>
 </form>
 <div class="card hidden" id="card">
   <div class="bg" id="bg"></div>
-  <div class="art" id="art"></div>
+  <div class="art" id="art">♪</div>
   <div class="meta">
     <div class="label" id="label"></div>
     <div class="title" id="title">—</div>
@@ -41,36 +40,53 @@ button.save{background:#f1f1f1;color:#191919;border:0;border-radius:6px;padding:
 </div>
 <script>
 (function(){
-  var KEY="lastfm-np", cfg=null, timer=null;
-  function load(){ try{ return JSON.parse(localStorage.getItem(KEY)||"null"); }catch(e){ return null; } }
-  function save(c){ try{ localStorage.setItem(KEY, JSON.stringify(c)); }catch(e){} }
+  // 使用者名稱可以放在網址：now-playing.html?user=你的名稱；或在卡片裡填（存在這台電腦）
+  var KEY="listenbrainz-user", API="https://api.listenbrainz.org/1/user/", user=null, timer=null, artCache={};
   var $=function(id){return document.getElementById(id)};
-  function showSetup(){ $("card").classList.add("hidden"); $("setup").classList.remove("hidden"); if(cfg){$("u").value=cfg.user||"";} }
+  var q=new URLSearchParams(location.search);
+  function load(){ try{ return localStorage.getItem(KEY); }catch(e){ return null; } }
+  function save(u){ try{ localStorage.setItem(KEY,u); }catch(e){} }
+  function showSetup(){ $("card").classList.add("hidden"); $("setup").classList.remove("hidden"); $("u").value=user||""; }
   function ago(ts){ var m=Math.round((Date.now()/1000-ts)/60); if(m<1)return "剛剛"; if(m<60)return m+" 分鐘前"; var h=Math.round(m/60); if(h<24)return h+" 小時前"; return Math.round(h/24)+" 天前"; }
-  function render(t){
+  function setArt(url){
+    $("art").style.backgroundImage = url ? "url('"+url+"')" : "";
+    $("art").textContent = url ? "" : "♪";
+    $("bg").style.backgroundImage = url ? "url('"+url+"')" : "";
+  }
+  function findArt(t){
+    var m=t.mbid_mapping||{}, k=t.artist_name+"|"+t.track_name;
+    if(m.caa_release_mbid && m.caa_id){ setArt("https://coverartarchive.org/release/"+m.caa_release_mbid+"/"+m.caa_id+"-250.jpg"); return; }
+    if(k in artCache){ setArt(artCache[k]); return; }
+    fetch("https://itunes.apple.com/search?entity=song&limit=1&term="+encodeURIComponent(t.artist_name+" "+t.track_name))
+      .then(function(r){return r.json()}).then(function(d){
+        var u=d.results&&d.results[0]&&d.results[0].artworkUrl100; u=u?u.replace("100x100","300x300"):"";
+        artCache[k]=u; setArt(u);
+      }).catch(function(){ artCache[k]=""; setArt(""); });
+  }
+  function render(t, now, ts){
     $("setup").classList.add("hidden"); $("card").classList.remove("hidden");
-    var img=""; (t.image||[]).forEach(function(i){ if(i["#text"]) img=i["#text"]; });
-    $("art").style.backgroundImage = img ? "url('"+img+"')" : "";
-    $("bg").style.backgroundImage = img ? "url('"+img+"')" : "";
-    $("title").textContent = t.name || "—";
-    $("artist").textContent = (t.artist && (t.artist["#text"]||t.artist.name)) || "";
-    var now = t["@attr"] && t["@attr"].nowplaying === "true";
-    $("label").innerHTML = now ? '<span class="eq"><i></i><i></i><i></i></span>正在播放' : "最近播放 · " + (t.date ? ago(+t.date.uts) : "");
+    $("title").textContent=t.track_name||"—";
+    $("artist").textContent=(t.artist_name||"")+(t.release_name?" · "+t.release_name:"");
+    $("label").innerHTML = now ? '<span class="eq"><i></i><i></i><i></i></span>正在播放' : "最近播放" + (ts ? " · "+ago(ts) : "");
+    findArt(t);
   }
-  function msg(text){ $("setup").classList.add("hidden"); $("card").classList.remove("hidden"); $("label").textContent="LAST.FM"; $("title").textContent=text; $("artist").textContent=""; $("art").style.backgroundImage=""; $("bg").style.backgroundImage=""; }
+  function msg(text){ $("setup").classList.add("hidden"); $("card").classList.remove("hidden"); $("label").textContent="LISTENBRAINZ"; $("title").textContent=text; $("artist").textContent=""; setArt(""); }
   function poll(){
-    var url="https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&limit=1&format=json&user="+encodeURIComponent(cfg.user)+"&api_key="+encodeURIComponent(cfg.key);
-    fetch(url).then(function(r){return r.json()}).then(function(d){
-      if(d.error){ msg("讀取失敗：" + d.message); return; }
-      var t=d.recenttracks && d.recenttracks.track && d.recenttracks.track[0];
-      if(!t){ msg("還沒有播放紀錄"); return; }
-      render(t);
-    }).catch(function(){ msg("連不上 Last.fm"); });
+    var base=API+encodeURIComponent(user);
+    fetch(base+"/playing-now").then(function(r){ if(r.status===404) throw "nouser"; return r.json(); }).then(function(d){
+      var l=d.payload&&d.payload.listens&&d.payload.listens[0];
+      if(l){ render(l.track_metadata,true); return; }
+      return fetch(base+"/listens?count=1").then(function(r){return r.json()}).then(function(d2){
+        var x=d2.payload&&d2.payload.listens&&d2.payload.listens[0];
+        if(!x){ msg("還沒有播放紀錄"); return; }
+        render(x.track_metadata,false,x.listened_at);
+      });
+    }).catch(function(e){ msg(e==="nouser" ? "找不到這個 ListenBrainz 帳號" : "連不上 ListenBrainz"); });
   }
-  function start(){ if(timer)clearInterval(timer); poll(); timer=setInterval(poll,30000); }
-  $("setup").onsubmit=function(e){ e.preventDefault(); var u=$("u").value.trim(), k=$("k").value.trim(); if(!u||!k)return; cfg={user:u,key:k}; save(cfg); $("k").value=""; start(); };
+  function start(){ if(timer)clearInterval(timer); poll(); timer=setInterval(poll,20000); }
+  $("setup").onsubmit=function(e){ e.preventDefault(); var u=$("u").value.trim(); if(!u)return; user=u; save(u); start(); };
   $("gear").onclick=showSetup;
-  cfg=load();
-  if(cfg&&cfg.user&&cfg.key) start(); else showSetup();
+  user=q.get("user")||load();
+  if(user) start(); else showSetup();
 })();
 </script></body></html>
