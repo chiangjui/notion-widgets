@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LAP</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#191919;color:#f1f1f1;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang TC",sans-serif}
+body{display:flex;align-items:center;justify-content:center;padding:10px}
+.card{width:100%;max-width:520px;padding:14px 18px;border-radius:12px;background:#202020;border:1px solid #2c2c2c}
+.top{display:flex;justify-content:space-between;align-items:center;font-family:Menlo,monospace;font-size:10px;letter-spacing:3px;color:#8a8a8a}
+.flag{display:inline-block;padding:2px 7px;border-radius:3px;font-weight:700;letter-spacing:2px}
+.green{background:#1f7a3a;color:#fff}.sc{background:#f5c400;color:#111}.final{background:#f1f1f1;color:#111}
+.row{display:flex;align-items:flex-end;justify-content:space-between;margin-top:8px}
+.lap{display:flex;align-items:baseline;gap:8px}
+.lap small{font-family:Menlo,monospace;font-size:12px;letter-spacing:3px;color:#9a9a9a}
+.lap b{font-size:44px;font-weight:800;letter-spacing:-1px;font-variant-numeric:tabular-nums;line-height:1}
+.lap span{font-size:22px;color:#777;font-weight:600}
+.right{text-align:right;font-size:12px;color:#b5b5b5;line-height:1.6}
+.right em{font-style:normal;color:#f1f1f1;font-family:Georgia,serif;font-size:18px}
+.bar{display:flex;gap:3px;margin-top:12px}
+.bar i{flex:1;height:6px;border-radius:2px;background:#333}
+.bar i.done{background:#E10600}
+.bar i.now{background:#E10600;animation:p 1.6s infinite}
+.bar i.sc{background:#f5c400}
+@keyframes p{0%,100%{opacity:1}50%{opacity:.35}}
+</style></head><body>
+<div class="card">
+  <div class="top"><span id="name"></span><span id="flag" class="flag green">GREEN FLAG</span></div>
+  <div class="row">
+    <div class="lap"><small>LAP</small><b id="n">--</b><span id="t">/ 18</span></div>
+    <div class="right" id="info"></div>
+  </div>
+  <div class="bar" id="bar"></div>
+</div>
+<script>
+(function(){
+  // 網址參數：?start=2026-09-14&weeks=18&final=17&name=115%20上學期&off=2026-12-24,2026-12-25
+  var q=new URLSearchParams(location.search);
+  var start=new Date((q.get("start")||"2026-09-14")+"T00:00:00");
+  var weeks=parseInt(q.get("weeks")||"18",10), finalW=parseInt(q.get("final")||"17",10);
+  var off=(q.get("off")||"2026-09-25,2026-09-28,2026-10-09,2026-10-26,2026-12-24,2026-12-25,2027-01-01").split(",");
+  document.getElementById("name").textContent=(q.get("name")||"115 上學期").toUpperCase();
+  function ymd(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+  function draw(){
+    var now=new Date(), today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    var day=Math.floor((today-start)/864e5), w=Math.floor(day/7)+1;
+    var finalStart=new Date(start.getTime()+(finalW-1)*7*864e5), end=new Date(start.getTime()+weeks*7*864e5);
+    var f=document.getElementById("flag"), info=document.getElementById("info");
+    document.getElementById("t").textContent="/ "+weeks;
+    var bar="";
+    for(var i=1;i<=weeks;i++){
+      var ws=new Date(start.getTime()+(i-1)*7*864e5), hasOff=false;
+      for(var k=0;k<7;k++){ if(off.indexOf(ymd(new Date(ws.getTime()+k*864e5)))>=0) hasOff=true; }
+      bar+='<i class="'+(i<w?"done":i===w?"now":"")+(hasOff&&i>w?" sc":"")+'"></i>';
+    }
+    document.getElementById("bar").innerHTML=bar;
+    if(day<0){ document.getElementById("n").textContent="0"; f.className="flag final"; f.textContent="FORMATION LAP"; info.innerHTML="開學倒數<br><em>"+(-day)+"</em> 天"; return; }
+    if(today>=end){ document.getElementById("n").textContent=weeks; f.className="flag final"; f.textContent="🏁 CHEQUERED"; info.innerHTML="學期結束<br><em>辛苦了</em>"; return; }
+    document.getElementById("n").textContent=w;
+    var toFinal=Math.ceil((finalStart-today)/864e5), toEnd=Math.ceil((end-today)/864e5);
+    if(off.indexOf(ymd(today))>=0){ f.className="flag sc"; f.textContent="SAFETY CAR · 今天放假"; }
+    else if(w>=finalW){ f.className="flag final"; f.textContent="🏁 FINAL LAP"; }
+    else { f.className="flag green"; f.textContent="GREEN FLAG"; }
+    info.innerHTML = w>=finalW ? "學期結束倒數<br><em>"+toEnd+"</em> 天" : "期末週倒數<br><em>"+toFinal+"</em> 天";
+  }
+  draw(); setInterval(draw,60000);
+})();
+</script></body></html>

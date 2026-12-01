@@ -5,38 +5,42 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>番茄鐘</title>
 <style>
-  :root{
-    --fg:#f1f1f1; --muted:#8c8c8c; --line:#333; --soft:#232323; --accent:#f1f1f1; --ring:#E10600;
-    font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
-  }
+  :root{--fg:#f1f1f1;--muted:#8c8c8c;--line:#333;--soft:#232323;--red:#E10600;
+    font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC",sans-serif}
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{background:#191919;color:var(--fg);height:100%}
-  body{display:flex;align-items:center;justify-content:center;padding:16px}
-  .card{width:100%;max-width:360px;display:flex;flex-direction:column;align-items:center;gap:18px}
+  html,body{background:#191919;color:var(--fg);min-height:100%}
+  body{display:flex;justify-content:center;padding:14px}
+  .card{width:100%;max-width:340px;display:flex;flex-direction:column;align-items:center;gap:14px}
   .modes{display:flex;gap:2px;background:var(--soft);border-radius:8px;padding:3px}
-  .modes button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;
-    padding:5px 12px;border-radius:6px;cursor:pointer;transition:background .15s,color .15s}
-  .modes button.on{background:#3a3a3a;box-shadow:inset 0 -2px 0 #E10600;color:var(--fg)}
-  .dial{position:relative;width:180px;height:180px}
+  .modes button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;padding:5px 11px;border-radius:6px;cursor:pointer}
+  .modes button.on{background:#3a3a3a;color:var(--fg);box-shadow:inset 0 -2px 0 var(--red)}
+  .dial{position:relative;width:160px;height:160px}
   svg{width:100%;height:100%;transform:rotate(-90deg)}
-  .track{stroke:var(--line)}
-  .prog{stroke:var(--ring);transition:stroke-dashoffset .4s linear,stroke .3s}
+  .track{stroke:var(--line)} .prog{transition:stroke-dashoffset .4s linear,stroke .3s}
   .time{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-  .time b{font-family:Georgia,"Times New Roman",serif;font-size:44px;font-weight:400;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-  .time span{font-size:12px;color:var(--muted);margin-top:2px}
+  .time b{font-family:Georgia,"Times New Roman",serif;font-size:40px;font-weight:400;font-variant-numeric:tabular-nums}
+  .time span{font-size:11px;color:var(--muted);margin-top:2px}
   .ctrl{display:flex;gap:8px}
-  .ctrl button{font:inherit;font-size:14px;border-radius:6px;padding:7px 18px;cursor:pointer;transition:opacity .15s}
-  .primary{background:#E10600;color:#fff;border:1px solid #E10600}
+  .ctrl button{font:inherit;font-size:13px;border-radius:6px;padding:6px 16px;cursor:pointer}
+  .primary{background:var(--red);color:#fff;border:1px solid var(--red)}
   .ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
-  .ctrl button:hover{opacity:.8}
-  .dots{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
-  .dot{width:7px;height:7px;border-radius:50%;background:var(--line)}
-  .dot.done{background:var(--ring)}
+  .stats{width:100%;display:flex;justify-content:space-between;font-size:11px;color:var(--muted);border-top:1px solid #2a2a2a;padding-top:12px}
+  .stats b{color:var(--fg);font-weight:600}
+  .heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,10px);gap:3px;width:max-content}
+  .heat i{width:10px;height:10px;border-radius:2px;background:#2a2a2a}
+  .heat i.l1{background:#5a1210}.heat i.l2{background:#8f0e0a}.heat i.l3{background:#c20805}.heat i.l4{background:#ff2a1f}
+  .heat i.today{outline:1px solid #f1f1f1;outline-offset:1px}
+  .legend{display:flex;gap:3px;align-items:center;font-size:10px;color:#666;align-self:flex-end}
+  .legend i{width:8px;height:8px;border-radius:2px;display:inline-block}
+  .noise{width:100%;display:flex;gap:6px;align-items:center;border-top:1px solid #2a2a2a;padding-top:12px}
+  .noise button{font:inherit;font-size:12px;border-radius:6px;padding:5px 10px;cursor:pointer;background:transparent;color:var(--muted);border:1px solid var(--line)}
+  .noise button.on{color:#fff;border-color:var(--red);background:rgba(225,6,0,.18)}
+  .noise input{flex:1;accent-color:var(--red)}
 </style>
 </head>
 <body>
 <div class="card">
-  <div class="modes" role="tablist">
+  <div class="modes">
     <button data-m="focus" class="on">專注 25</button>
     <button data-m="short">短休 5</button>
     <button data-m="long">長休 15</button>
@@ -52,64 +56,123 @@
     <button class="primary" id="go">開始</button>
     <button class="ghost" id="reset">重設</button>
   </div>
-  <div class="dots" id="dots"></div>
+  <div class="stats"><span>今天 <b id="today">0</b> 個</span><span>🔥 連續 <b id="streak">0</b> 天</span><span>本週 <b id="week">0</b> 個</span></div>
+  <div class="heat" id="heat"></div>
+  <div class="legend">少 <i style="background:#2a2a2a"></i><i style="background:#5a1210"></i><i style="background:#8f0e0a"></i><i style="background:#c20805"></i><i style="background:#ff2a1f"></i> 多</div>
+  <div class="noise">
+    <button id="rain">☔︎ 雨聲</button>
+    <button id="brown">≋ 棕噪音</button>
+    <input id="vol" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="音量">
+  </div>
 </div>
 <script>
 (function(){
-  var MODES = {focus:{min:25,label:"專注",color:"#E10600"}, short:{min:5,label:"短休息",color:"#EDECE8"}, long:{min:15,label:"長休息",color:"#8a8a8a"}};
-  var C = 2*Math.PI*46;
-  var prog = document.getElementById("prog"), tEl = document.getElementById("t"), lab = document.getElementById("label");
-  var go = document.getElementById("go"), dotsEl = document.getElementById("dots");
-  prog.style.strokeDasharray = C;
-  var mode = "focus", total = 0, left = 0, endAt = 0, timer = null;
-  var today = new Date().toDateString(), done = 0;
-  try { var s = JSON.parse(localStorage.getItem("pomo") || "{}"); if (s.day === today) done = s.done || 0; } catch(e) {}
-  function save(){ try { localStorage.setItem("pomo", JSON.stringify({day: today, done: done})); } catch(e) {} }
-  function fmt(sec){ var m = Math.floor(sec/60), s = sec%60; return (m<10?"0":"")+m+":"+(s<10?"0":"")+s; }
+  var MODES={focus:{min:25,label:"專注",color:"#E10600"},short:{min:5,label:"短休息",color:"#EDECE8"},long:{min:15,label:"長休息",color:"#8a8a8a"}};
+  var C=2*Math.PI*46, $=function(i){return document.getElementById(i)};
+  var prog=$("prog"); prog.style.strokeDasharray=C;
+  var mode="focus", total=0, left=0, endAt=0, timer=null, focusCount=0;
+  var HKEY="pomo-history", hist={};
+  try{ hist=JSON.parse(localStorage.getItem(HKEY)||"{}"); }catch(e){}
+  function ymd(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+  function saveHist(){ try{ localStorage.setItem(HKEY, JSON.stringify(hist)); }catch(e){} }
+  function fmt(s){var m=Math.floor(s/60),x=s%60;return (m<10?"0":"")+m+":"+(x<10?"0":"")+x}
+  function stats(){
+    var now=new Date(), t=ymd(now);
+    $("today").textContent=hist[t]||0;
+    var s=0, d=new Date(now); if(!hist[t]) d.setDate(d.getDate()-1);
+    while(hist[ymd(d)]){ s++; d.setDate(d.getDate()-1); }
+    $("streak").textContent=s;
+    var w=0, m=new Date(now); m.setDate(m.getDate()-((m.getDay()+6)%7));
+    for(var i=0;i<7;i++){ var x=new Date(m); x.setDate(m.getDate()+i); w+=hist[ymd(x)]||0; }
+    $("week").textContent=w;
+    // 熱力圖：最近 18 週，週一在上
+    var cols=18, html="", start=new Date(m); start.setDate(m.getDate()-(cols-1)*7);
+    for(var c=0;c<cols;c++) for(var r=0;r<7;r++){
+      var day=new Date(start); day.setDate(start.getDate()+c*7+r);
+      var k=ymd(day), n=hist[k]||0, lv=n===0?"":n<=1?"l1":n<=3?"l2":n<=5?"l3":"l4";
+      if(day>now){ html+='<i style="visibility:hidden"></i>'; continue; }
+      html+='<i class="'+lv+(k===t?" today":"")+'" title="'+k+"："+n+' 個番茄"></i>';
+    }
+    $("heat").innerHTML=html;
+  }
   function draw(){
-    tEl.textContent = fmt(left);
-    prog.style.strokeDashoffset = C * (1 - left/total);
-    prog.style.stroke = MODES[mode].color;
-    var filled = done > 0 && done % 4 === 0 ? 4 : done % 4, html = "";
-    for (var i=0;i<4;i++) html += '<span class="dot'+(i < filled ? " done" : "")+'"></span>';
-    dotsEl.innerHTML = html + "<span>今天 " + done + " 個番茄</span>";
-    document.title = (timer ? fmt(left)+" · " : "") + "番茄鐘";
+    $("t").textContent=fmt(left);
+    prog.style.strokeDashoffset=C*(1-left/total);
+    prog.style.stroke=MODES[mode].color;
+    document.title=(timer?fmt(left)+" · ":"")+"番茄鐘";
   }
   function setMode(m){
-    stop(); mode = m; total = left = MODES[m].min*60; lab.textContent = MODES[m].label;
-    var bs = document.querySelectorAll(".modes button");
-    for (var i=0;i<bs.length;i++) bs[i].classList.toggle("on", bs[i].getAttribute("data-m")===m);
+    stop(); mode=m; total=left=MODES[m].min*60; $("label").textContent=MODES[m].label;
+    var bs=document.querySelectorAll(".modes button");
+    for(var i=0;i<bs.length;i++) bs[i].classList.toggle("on", bs[i].getAttribute("data-m")===m);
     draw();
   }
+  var ac=null;
+  function ctx(){ if(!ac) ac=new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==="suspended") ac.resume(); return ac; }
   function beep(){
-    try {
-      var ac = new (window.AudioContext||window.webkitAudioContext)();
-      [0,0.35,0.7].forEach(function(d){
-        var o = ac.createOscillator(), g = ac.createGain();
-        o.frequency.value = 880; o.connect(g); g.connect(ac.destination);
-        g.gain.setValueAtTime(0.0001, ac.currentTime+d);
-        g.gain.exponentialRampToValueAtTime(0.25, ac.currentTime+d+0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime+d+0.3);
-        o.start(ac.currentTime+d); o.stop(ac.currentTime+d+0.32);
-      });
-    } catch(e) {}
+    try{ var a=ctx(); [0,.35,.7].forEach(function(d){
+      var o=a.createOscillator(), g=a.createGain(); o.frequency.value=880; o.connect(g); g.connect(a.destination);
+      g.gain.setValueAtTime(.0001,a.currentTime+d); g.gain.exponentialRampToValueAtTime(.25,a.currentTime+d+.02);
+      g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+d+.3); o.start(a.currentTime+d); o.stop(a.currentTime+d+.32); }); }catch(e){}
   }
   function tick(){
-    left = Math.max(0, Math.round((endAt - Date.now())/1000));
-    draw();
-    if (left === 0) {
+    left=Math.max(0,Math.round((endAt-Date.now())/1000)); draw();
+    if(left===0){
       stop(); beep();
-      if (mode === "focus") { done++; save(); setMode(done % 4 === 0 ? "long" : "short"); }
+      if(mode==="focus"){ var k=ymd(new Date()); hist[k]=(hist[k]||0)+1; saveHist(); stats(); focusCount++; setMode(focusCount%4===0?"long":"short"); }
       else setMode("focus");
     }
   }
-  function start(){ endAt = Date.now() + left*1000; timer = setInterval(tick, 250); go.textContent = "暫停"; draw(); }
-  function stop(){ if (timer) { clearInterval(timer); timer = null; } go.textContent = left < total && left > 0 ? "繼續" : "開始"; }
-  go.onclick = function(){ if (timer) { stop(); draw(); } else start(); };
-  document.getElementById("reset").onclick = function(){ setMode(mode); };
-  var bs = document.querySelectorAll(".modes button");
-  for (var i=0;i<bs.length;i++) bs[i].onclick = function(){ setMode(this.getAttribute("data-m")); };
-  setMode("focus");
+  function start(){ endAt=Date.now()+left*1000; timer=setInterval(tick,250); $("go").textContent="暫停"; draw(); }
+  function stop(){ if(timer){clearInterval(timer);timer=null;} $("go").textContent=left<total&&left>0?"繼續":"開始"; }
+  $("go").onclick=function(){ if(timer){stop();draw();} else start(); };
+  $("reset").onclick=function(){ setMode(mode); };
+  var bs=document.querySelectorAll(".modes button");
+  for(var i=0;i<bs.length;i++) bs[i].onclick=function(){ setMode(this.getAttribute("data-m")); };
+
+  // 白噪音：雨聲（過濾的白噪音＋隨機雨滴）與棕噪音
+  var master=null, cur=null;
+  function noiseBuffer(type){
+    var a=ctx(), len=a.sampleRate*4, b=a.createBuffer(1,len,a.sampleRate), d=b.getChannelData(0), last=0;
+    for(var i=0;i<len;i++){ var w=Math.random()*2-1;
+      if(type==="brown"){ last=(last+0.02*w)/1.02; d[i]=last*3.5; } else d[i]=w*0.5; }
+    return b;
+  }
+  function play(type){
+    var a=ctx();
+    if(!master){ master=a.createGain(); master.connect(a.destination); }
+    master.gain.value=parseFloat($("vol").value);
+    var src=a.createBufferSource(); src.buffer=noiseBuffer(type); src.loop=true;
+    var nodes=[src];
+    if(type==="rain"){
+      var hp=a.createBiquadFilter(); hp.type="highpass"; hp.frequency.value=500;
+      var lp=a.createBiquadFilter(); lp.type="lowpass"; lp.frequency.value=6000;
+      var g=a.createGain(); g.gain.value=0.35;
+      src.connect(hp); hp.connect(lp); lp.connect(g); g.connect(master); nodes.push(hp,lp,g);
+      var drops=setInterval(function(){ // 偶爾的雨滴聲
+        var o=a.createBufferSource(); o.buffer=src.buffer; var bp=a.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=2000+Math.random()*3000; bp.Q.value=8;
+        var dg=a.createGain(); dg.gain.setValueAtTime(0.0001,a.currentTime); dg.gain.exponentialRampToValueAtTime(0.6,a.currentTime+0.005); dg.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+0.08);
+        o.connect(bp); bp.connect(dg); dg.connect(master); o.start(a.currentTime, Math.random()*3); o.stop(a.currentTime+0.1);
+      },120);
+      nodes.drops=drops;
+    } else {
+      var lp2=a.createBiquadFilter(); lp2.type="lowpass"; lp2.frequency.value=900;
+      src.connect(lp2); lp2.connect(master); nodes.push(lp2);
+    }
+    src.start(); return nodes;
+  }
+  function toggle(type){
+    var was=cur&&cur.type;
+    if(cur){ try{cur.nodes[0].stop();}catch(e){} if(cur.nodes.drops) clearInterval(cur.nodes.drops); cur=null; }
+    $("rain").classList.remove("on"); $("brown").classList.remove("on");
+    if(was===type) return;
+    cur={type:type,nodes:play(type)}; $(type).classList.add("on");
+  }
+  $("rain").onclick=function(){ toggle("rain"); };
+  $("brown").onclick=function(){ toggle("brown"); };
+  $("vol").oninput=function(){ if(master) master.gain.value=parseFloat(this.value); };
+
+  setMode("focus"); stats(); setInterval(stats,60000);
 })();
 </script>
 </body>

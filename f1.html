@@ -2,12 +2,12 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>F1</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;background:#191919;color:#f1f1f1;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang TC",sans-serif}
-body{display:flex;align-items:center;justify-content:center;padding:12px}
+html,body{min-height:100%;background:#191919;color:#f1f1f1;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue","PingFang TC",sans-serif}
+body{display:flex;justify-content:center;padding:12px}
 .card{width:100%;max-width:640px;padding:20px 22px;border-radius:12px;background:linear-gradient(135deg,#222 0%,#1b1b1b 60%,#151515 100%);border:1px solid #2c2c2c;position:relative;overflow:hidden}
 .card::before{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;border:1px solid rgba(255,255,255,.05);box-shadow:0 0 0 26px rgba(255,255,255,.02),0 0 0 52px rgba(255,255,255,.015)}
 .top{display:flex;justify-content:space-between;align-items:center;font-family:Menlo,monospace;font-size:10px;letter-spacing:3px;color:#8a8a8a}
-.flag{display:inline-block;width:18px;height:3px;background:#e10600;margin-right:8px;vertical-align:middle}
+.flag{display:inline-block;width:18px;height:3px;background:#E10600;margin-right:8px;vertical-align:middle}
 h1{font-family:Didot,"Bodoni 72",Georgia,serif;font-weight:400;font-size:28px;margin-top:10px;letter-spacing:.5px}
 .sub{font-size:12px;color:#9a9a9a;margin-top:4px}
 .cd{display:flex;gap:8px;margin-top:16px}
@@ -15,10 +15,19 @@ h1{font-family:Didot,"Bodoni 72",Georgia,serif;font-weight:400;font-size:28px;ma
 .u b{display:block;font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;padding:8px 0;border-radius:8px;background:linear-gradient(#2a2a2a 0 50%,#232323 50% 100%);position:relative}
 .u b::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#151515}
 .u span{display:block;margin-top:6px;font-family:Menlo,monospace;font-size:9px;letter-spacing:2px;color:#777}
-.when{margin-top:14px;font-size:12px;color:#b5b5b5}
-.st{margin-top:14px;padding-top:12px;border-top:1px solid #2a2a2a;display:flex;gap:18px;font-size:12px;color:#9a9a9a;flex-wrap:wrap}
-.st em{font-style:normal;color:#f1f1f1;font-family:Menlo,monospace;letter-spacing:1px}
-.st i{font-style:normal;color:#e10600;margin-right:4px}
+.sess{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.sess div{font-size:11px;padding:5px 8px;border-radius:6px;background:#242424;border:1px solid #2e2e2e;color:#cfcfcf;font-variant-numeric:tabular-nums}
+.sess div em{font-style:normal;font-family:Menlo,monospace;font-size:10px;color:#8a8a8a;margin-right:6px;letter-spacing:1px}
+.sess div.done{opacity:.45}
+.sess div.done::after{content:" ✓";color:#4caf50}
+.sess div.next{border-color:#E10600;color:#fff}
+.sec{margin-top:14px;padding-top:12px;border-top:1px solid #2a2a2a;font-size:12px;color:#9a9a9a;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.sec .k{font-family:Menlo,monospace;font-size:10px;letter-spacing:2px;color:#777;min-width:64px}
+.p{display:inline-flex;align-items:center;gap:5px}
+.p i{width:3px;height:12px;border-radius:1px;display:inline-block}
+.p em{font-style:normal;color:#f1f1f1;font-family:Menlo,monospace;letter-spacing:1px}
+.p.lec{padding:2px 6px;border-radius:4px;background:rgba(232,0,45,.18);border:1px solid rgba(232,0,45,.5)}
+.pos{color:#E10600;font-weight:700}
 </style></head><body>
 <div class="card">
   <div class="top"><span><span class="flag"></span><span id="round">FORMULA 1</span></span><span id="season"></span></div>
@@ -30,40 +39,61 @@ h1{font-family:Didot,"Bodoni 72",Georgia,serif;font-weight:400;font-size:28px;ma
     <div class="u"><b id="m">--</b><span>MIN</span></div>
     <div class="u"><b id="s">--</b><span>SEC</span></div>
   </div>
-  <div class="when" id="when"></div>
-  <div class="st" id="st"></div>
+  <div class="sess" id="sess"></div>
+  <div class="sec" id="podium"></div>
+  <div class="sec" id="st"></div>
 </div>
 <script>
 (function(){
-  var API="https://api.jolpi.ca/ergast/f1/", target=null;
-  var $=function(i){return document.getElementById(i)};
-  var W=["日","一","二","三","四","五","六"];
+  var API="https://api.jolpi.ca/ergast/f1/", target=null, sessions=[];
+  var TEAM={mercedes:"#27F4D2",red_bull:"#3671C6",ferrari:"#E8002D",mclaren:"#FF8000",aston_martin:"#229971",alpine:"#FF87BC",williams:"#64C4FF",rb:"#6692FF",haas:"#B6BABD",audi:"#F50537",sauber:"#52E252",cadillac:"#C8C8C8"};
+  var $=function(i){return document.getElementById(i)}, W=["日","一","二","三","四","五","六"];
   function p(n){return (n<10?"0":"")+n}
+  function dt(o){return new Date(o.date+"T"+(o.time||"00:00:00Z"))}
+  function fmt(d){return (d.getMonth()+1)+"/"+d.getDate()+" 週"+W[d.getDay()]+" "+p(d.getHours())+":"+p(d.getMinutes())}
+  function chip(code,team,extra){return '<span class="p'+(extra||"")+'"><i style="background:'+(TEAM[team]||"#777")+'"></i><em>'+code+'</em></span>'}
+  function drawSess(){
+    var now=Date.now(), nextIdx=-1;
+    for(var i=0;i<sessions.length;i++) if(sessions[i].t>now){ nextIdx=i; break; }
+    $("sess").innerHTML=sessions.map(function(s,i){
+      return '<div class="'+(s.t<=now?"done":i===nextIdx?"next":"")+'"><em>'+s.n+'</em>'+fmt(new Date(s.t))+'</div>';
+    }).join("");
+  }
   function tick(){
     if(!target) return;
     var ms=Math.max(0,target-Date.now()), t=Math.floor(ms/1000);
     $("d").textContent=p(Math.floor(t/86400)); $("h").textContent=p(Math.floor(t%86400/3600));
     $("m").textContent=p(Math.floor(t%3600/60)); $("s").textContent=p(t%60);
-    if(ms===0) $("when").textContent="🏁 比賽進行中 / 已結束";
   }
-  function fmt(d){ return (d.getMonth()+1)+"/"+d.getDate()+" 週"+W[d.getDay()]+" "+p(d.getHours())+":"+p(d.getMinutes()); }
   function load(){
     fetch(API+"current/next.json").then(function(r){return r.json()}).then(function(j){
       var r=j.MRData.RaceTable.Races[0];
-      if(!r){ $("race").textContent="賽季結束"; $("circuit").textContent="明年見"; $("cd").style.display="none"; return; }
+      if(!r){ $("race").textContent="賽季結束"; $("circuit").textContent="明年見 🏁"; $("cd").style.display="none"; $("sess").innerHTML=""; return; }
       $("round").textContent="ROUND "+r.round; $("season").textContent=r.season+" SEASON";
       $("race").textContent=r.raceName.replace(" Grand Prix"," GP");
       $("circuit").textContent=r.Circuit.circuitName+" · "+r.Circuit.Location.locality+", "+r.Circuit.Location.country;
-      target=new Date(r.date+"T"+(r.time||"00:00:00Z")).getTime();
-      var q=r.Qualifying?new Date(r.Qualifying.date+"T"+(r.Qualifying.time||"00:00:00Z")):null;
-      $("when").textContent="正賽 "+fmt(new Date(target))+(q?"　·　排位 "+fmt(q):"");
-      tick();
+      target=dt(r).getTime();
+      var map=[["FirstPractice","FP1"],["SecondPractice","FP2"],["ThirdPractice","FP3"],["SprintQualifying","SQ"],["SprintShootout","SQ"],["Sprint","SPR"],["Qualifying","Q"]];
+      sessions=map.filter(function(m){return r[m[0]]}).map(function(m){return {n:m[1],t:dt(r[m[0]]).getTime()}});
+      sessions.push({n:"RACE",t:target});
+      sessions.sort(function(a,b){return a.t-b.t});
+      drawSess(); tick();
     }).catch(function(){ $("race").textContent="連不上 F1 資料"; $("cd").style.display="none"; });
-    fetch(API+"current/driverStandings.json?limit=3").then(function(r){return r.json()}).then(function(j){
+    fetch(API+"current/last/results.json?limit=3").then(function(r){return r.json()}).then(function(j){
+      var r=j.MRData.RaceTable.Races[0]; if(!r) return;
+      $("podium").innerHTML='<span class="k">上一站</span><span>'+r.raceName.replace(" Grand Prix"," GP")+'</span>'+
+        r.Results.slice(0,3).map(function(x,i){return '<span><span class="pos">'+["🥇","🥈","🥉"][i]+'</span> '+chip(x.Driver.code,x.Constructor.constructorId)+'</span>'}).join("");
+    }).catch(function(){});
+    fetch(API+"current/driverStandings.json").then(function(r){return r.json()}).then(function(j){
       var L=j.MRData.StandingsTable.StandingsLists[0]; if(!L) return;
-      $("st").innerHTML="<span>積分榜</span>"+L.DriverStandings.map(function(x){return "<span><i>P"+x.position+"</i><em>"+x.Driver.code+"</em> "+x.points+"</span>"}).join("");
+      var list=L.DriverStandings, top=list.slice(0,3), lec=list.filter(function(x){return x.Driver.driverId==="leclerc"})[0];
+      if(lec && +lec.position>3) top=top.concat([lec]);
+      $("st").innerHTML='<span class="k">積分榜</span>'+top.map(function(x){
+        var isL=x.Driver.driverId==="leclerc";
+        return '<span><span class="pos">P'+x.position+'</span> '+chip(x.Driver.code,(x.Constructors[0]||{}).constructorId,isL?" lec":"")+' '+x.points+'</span>';
+      }).join("");
     }).catch(function(){});
   }
-  load(); setInterval(tick,1000); setInterval(load,3600000);
+  load(); setInterval(tick,1000); setInterval(drawSess,60000); setInterval(load,3600000);
 })();
 </script></body></html>
